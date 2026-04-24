@@ -155,7 +155,7 @@ COLORS = {
 
 
 class CustomButton(tk.Canvas):
-    def __init__(self, parent, text="", command=None, style="primary", **kwargs):
+    def __init__(self, parent, text="", command=None, style="primary", width=None, **kwargs):
         super().__init__(parent, highlightthickness=0, **kwargs)
         self.command = command
         self.style = style
@@ -166,31 +166,36 @@ class CustomButton(tk.Canvas):
                 "bg": COLORS["bg_main"],
                 "hover": COLORS["bg_main_hover"],
                 "fg": "white",
-                "height": 36
+                "height": 36,
+                "min_width": 80
             },
             "secondary": {
                 "bg": COLORS["bg_card"],
                 "hover": "#f1f5f9",
                 "fg": COLORS["text_primary"],
-                "height": 36
+                "height": 36,
+                "min_width": 80
             },
             "danger": {
                 "bg": COLORS["danger"],
                 "hover": COLORS["danger_hover"],
                 "fg": "white",
-                "height": 36
+                "height": 36,
+                "min_width": 80
             },
             "small_primary": {
                 "bg": COLORS["bg_main"],
                 "hover": COLORS["bg_main_hover"],
                 "fg": "white",
-                "height": 28
+                "height": 28,
+                "min_width": 70
             },
             "small_secondary": {
                 "bg": COLORS["bg_card"],
                 "hover": "#f1f5f9",
                 "fg": COLORS["text_primary"],
-                "height": 28
+                "height": 28,
+                "min_width": 70
             },
         }
         
@@ -198,7 +203,17 @@ class CustomButton(tk.Canvas):
         self.current_bg = self.configs["bg"]
         self.height = self.configs["height"]
         
-        self.configure(bg=self.current_bg, height=self.height)
+        if width is None:
+            text_width = len(text) * 12 + 24
+            width = max(text_width, self.configs["min_width"])
+        
+        self.fixed_width = width
+        
+        self.configure(
+            bg=self.current_bg, 
+            height=self.height,
+            width=self.fixed_width
+        )
         
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
@@ -388,46 +403,53 @@ class RecordCard(tk.Frame):
         self.on_edit = on_edit
         self.on_delete = on_delete
         
-        self.configure(highlightbackground=COLORS["border"], highlightthickness=1)
+        self.CARD_WIDTH = 520
+        self.configure(
+            width=self.CARD_WIDTH,
+            highlightbackground=COLORS["border"], 
+            highlightthickness=1
+        )
+        self.pack_propagate(False)
         
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
         
-        self.header_frame = tk.Frame(self, bg=COLORS["bg_card"])
-        self.header_frame.pack(fill="x", padx=16, pady=(16, 12))
+        header_frame = tk.Frame(self, bg=COLORS["bg_card"])
+        header_frame.pack(fill="x", padx=16, pady=(16, 10))
         
         type_icon = "🔍" if record.record_type == "失物" else "📦"
         icon_label = tk.Label(
-            self.header_frame,
+            header_frame,
             text=type_icon,
-            font=("Segoe UI Emoji", 20),
+            font=("Segoe UI Emoji", 18),
             bg=COLORS["bg_card"]
         )
         icon_label.pack(side="left")
         
-        title_frame = tk.Frame(self.header_frame, bg=COLORS["bg_card"])
-        title_frame.pack(side="left", padx=(12, 0), fill="x", expand=True)
+        title_frame = tk.Frame(header_frame, bg=COLORS["bg_card"])
+        title_frame.pack(side="left", padx=(10, 0), fill="x", expand=True)
         
         title_label = tk.Label(
             title_frame,
             text=record.item_name,
-            font=("Microsoft YaHei UI", 13, "bold"),
+            font=("Microsoft YaHei UI", 12, "bold"),
             bg=COLORS["bg_card"],
-            fg=COLORS["text_primary"]
+            fg=COLORS["text_primary"],
+            anchor="w"
         )
-        title_label.pack(anchor="w")
+        title_label.pack(fill="x")
         
         badges_frame = tk.Frame(title_frame, bg=COLORS["bg_card"])
-        badges_frame.pack(anchor="w", pady=(6, 0))
+        badges_frame.pack(anchor="w", pady=(4, 0))
         
         type_badge = TypeBadge(badges_frame, record.record_type)
-        type_badge.pack(side="left", padx=(0, 8))
+        type_badge.pack(side="left", padx=(0, 6))
         
         status_badge = StatusBadge(badges_frame, record.status)
         status_badge.pack(side="left")
         
         info_frame = tk.Frame(self, bg=COLORS["bg_card"])
-        info_frame.pack(fill="x", padx=16, pady=(0, 12))
+        info_frame.pack(fill="x", padx=16, pady=(0, 10))
         
         info_items = [
             ("📍", f"{record.item_type} · {record.location}"),
@@ -437,12 +459,12 @@ class RecordCard(tk.Frame):
         
         for icon, text in info_items:
             item_frame = tk.Frame(info_frame, bg=COLORS["bg_card"])
-            item_frame.pack(anchor="w", pady=2)
+            item_frame.pack(anchor="w", pady=1)
             
             icon_label = tk.Label(
                 item_frame,
                 text=icon,
-                font=("Segoe UI Emoji", 11),
+                font=("Segoe UI Emoji", 10),
                 bg=COLORS["bg_card"]
             )
             icon_label.pack(side="left")
@@ -450,38 +472,46 @@ class RecordCard(tk.Frame):
             text_label = tk.Label(
                 item_frame,
                 text=text,
-                font=("Microsoft YaHei UI", 10),
+                font=("Microsoft YaHei UI", 9),
                 bg=COLORS["bg_card"],
                 fg=COLORS["text_secondary"]
             )
             text_label.pack(side="left", padx=(4, 0))
         
+        separator = tk.Frame(self, bg=COLORS["border"], height=1)
+        separator.pack(fill="x", padx=16)
+        
         actions_frame = tk.Frame(self, bg=COLORS["bg_card"])
-        actions_frame.pack(fill="x", padx=16, pady=(0, 16))
+        actions_frame.pack(fill="x", padx=16, pady=(10, 14))
         
-        view_btn = CustomButton(
-            actions_frame,
-            text="查看详情",
-            command=lambda: self._execute_callback(self.on_view),
-            style="small_secondary"
-        )
-        view_btn.pack(side="left", padx=(0, 8))
-        
-        edit_btn = CustomButton(
-            actions_frame,
-            text="编辑",
-            command=lambda: self._execute_callback(self.on_edit),
-            style="small_primary"
-        )
-        edit_btn.pack(side="left", padx=(0, 8))
+        btn_width = 75
         
         delete_btn = CustomButton(
             actions_frame,
             text="删除",
             command=lambda: self._execute_callback(self.on_delete),
-            style="danger"
+            style="danger",
+            width=btn_width
         )
-        delete_btn.pack(side="left")
+        delete_btn.pack(side="right")
+        
+        edit_btn = CustomButton(
+            actions_frame,
+            text="编辑",
+            command=lambda: self._execute_callback(self.on_edit),
+            style="small_primary",
+            width=btn_width
+        )
+        edit_btn.pack(side="right", padx=(0, 8))
+        
+        view_btn = CustomButton(
+            actions_frame,
+            text="查看详情",
+            command=lambda: self._execute_callback(self.on_view),
+            style="small_secondary",
+            width=btn_width
+        )
+        view_btn.pack(side="right", padx=(0, 8))
     
     def _on_enter(self, event):
         self.configure(highlightbackground=COLORS["bg_main"])
@@ -498,9 +528,8 @@ class FormDialog(tk.Toplevel):
     def __init__(self, parent, title="", record: Record = None, on_save=None):
         super().__init__(parent)
         self.title(title)
-        self.geometry("520x720")
-        self.resizable(True, True)
-        self.minsize(520, 680)
+        self.geometry("500x580")
+        self.resizable(False, False)
         self.configure(bg=COLORS["bg_card"])
         self.transient(parent)
         self.grab_set()
@@ -518,45 +547,22 @@ class FormDialog(tk.Toplevel):
     
     def _create_widgets(self):
         main_container = tk.Frame(self, bg=COLORS["bg_card"])
-        main_container.pack(fill="both", expand=True)
-        
-        header_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
-        header_frame.pack(fill="x", padx=30, pady=(20, 0))
+        main_container.pack(fill="both", expand=True, padx=24, pady=20)
         
         title_label = tk.Label(
-            header_frame,
+            main_container,
             text=self.title(),
-            font=("Microsoft YaHei UI", 16, "bold"),
+            font=("Microsoft YaHei UI", 14, "bold"),
             bg=COLORS["bg_card"],
             fg=COLORS["text_primary"]
         )
-        title_label.pack(anchor="w")
+        title_label.pack(anchor="w", pady=(0, 12))
         
-        canvas_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
-        canvas_frame.pack(fill="both", expand=True, padx=30, pady=(16, 0))
+        separator = tk.Frame(main_container, bg=COLORS["border"], height=1)
+        separator.pack(fill="x", pady=(0, 12))
         
-        canvas = tk.Canvas(
-            canvas_frame,
-            bg=COLORS["bg_card"],
-            highlightthickness=0
-        )
-        scrollbar = ttk.Scrollbar(canvas_frame, orient="vertical", command=canvas.yview)
-        scrollable_frame = tk.Frame(canvas, bg=COLORS["bg_card"])
-        
-        scrollable_frame.bind(
-            "<Configure>",
-            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
-        )
-        
-        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
-        canvas.configure(yscrollcommand=scrollbar.set)
-        
-        canvas.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-        
-        def _on_mousewheel(event):
-            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
-        canvas.bind_all("<MouseWheel>", _on_mousewheel)
+        form_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
+        form_frame.pack(fill="both", expand=True)
         
         self.entries = {}
         
@@ -573,22 +579,22 @@ class FormDialog(tk.Toplevel):
         ]
         
         for field_name, label_text, widget_type, options in fields:
-            field_frame = tk.Frame(scrollable_frame, bg=COLORS["bg_card"])
-            field_frame.pack(fill="x", pady=(0, 14))
+            field_frame = tk.Frame(form_frame, bg=COLORS["bg_card"])
+            field_frame.pack(fill="x", pady=(0, 8))
             
             label = tk.Label(
                 field_frame,
                 text=label_text,
-                font=("Microsoft YaHei UI", 10, "bold"),
+                font=("Microsoft YaHei UI", 9, "bold"),
                 bg=COLORS["bg_card"],
                 fg=COLORS["text_primary"]
             )
-            label.pack(anchor="w", pady=(0, 6))
+            label.pack(anchor="w", pady=(0, 3))
             
             if widget_type == "entry":
                 entry = tk.Entry(
                     field_frame,
-                    font=("Microsoft YaHei UI", 11),
+                    font=("Microsoft YaHei UI", 10),
                     bg=COLORS["bg_content"],
                     fg=COLORS["text_primary"],
                     relief="flat",
@@ -597,7 +603,7 @@ class FormDialog(tk.Toplevel):
                     highlightcolor=COLORS["bg_main"],
                     insertbackground=COLORS["text_primary"]
                 )
-                entry.pack(fill="x", ipady=10)
+                entry.pack(fill="x", ipady=6)
                 self.entries[field_name] = entry
                 
                 if field_name == "date":
@@ -607,10 +613,10 @@ class FormDialog(tk.Toplevel):
                 entry = ttk.Combobox(
                     field_frame,
                     values=options,
-                    font=("Microsoft YaHei UI", 11),
+                    font=("Microsoft YaHei UI", 10),
                     state="readonly"
                 )
-                entry.pack(fill="x", ipady=8)
+                entry.pack(fill="x")
                 self.entries[field_name] = entry
                 
                 if field_name == "status":
@@ -621,7 +627,7 @@ class FormDialog(tk.Toplevel):
             elif widget_type == "text":
                 entry = tk.Text(
                     field_frame,
-                    font=("Microsoft YaHei UI", 11),
+                    font=("Microsoft YaHei UI", 10),
                     bg=COLORS["bg_content"],
                     fg=COLORS["text_primary"],
                     relief="flat",
@@ -629,33 +635,37 @@ class FormDialog(tk.Toplevel):
                     highlightbackground=COLORS["border"],
                     highlightcolor=COLORS["bg_main"],
                     insertbackground=COLORS["text_primary"],
-                    height=4,
+                    height=3,
                     wrap="word"
                 )
                 entry.pack(fill="x")
                 self.entries[field_name] = entry
         
-        buttons_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
-        buttons_frame.pack(fill="x", padx=30, pady=(16, 20))
+        buttons_separator = tk.Frame(main_container, bg=COLORS["border"], height=1)
+        buttons_separator.pack(fill="x", pady=(12, 12))
         
-        separator = tk.Frame(buttons_frame, bg=COLORS["border"], height=1)
-        separator.pack(fill="x", pady=(0, 16))
+        buttons_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
+        buttons_frame.pack(fill="x")
+        
+        btn_width = 90
         
         cancel_btn = CustomButton(
             buttons_frame,
             text="取消",
             command=self.destroy,
-            style="secondary"
+            style="secondary",
+            width=btn_width
         )
-        cancel_btn.pack(side="right", padx=(12, 0))
+        cancel_btn.pack(side="right")
         
         save_btn = CustomButton(
             buttons_frame,
             text="保存记录",
             command=self._on_save_click,
-            style="primary"
+            style="primary",
+            width=btn_width
         )
-        save_btn.pack(side="right")
+        save_btn.pack(side="right", padx=(0, 12))
     
     def _load_record(self):
         if self.record:
@@ -1227,13 +1237,23 @@ class MainApplication:
         self.records_scroll_frame = tk.Frame(self.records_container, bg=COLORS["bg_content"])
         self.records_scroll_frame.pack(fill="both", expand=True)
         
+        scroll_wrapper = tk.Frame(self.records_scroll_frame, bg=COLORS["bg_card"])
+        scroll_wrapper.pack(fill="both", expand=True)
+        scroll_wrapper.configure(
+            highlightbackground=COLORS["border"], 
+            highlightthickness=1
+        )
+        
+        inner_scroll = tk.Frame(scroll_wrapper, bg=COLORS["bg_content"])
+        inner_scroll.pack(fill="both", expand=True, padx=2, pady=2)
+        
         self.canvas = tk.Canvas(
-            self.records_scroll_frame,
+            inner_scroll,
             bg=COLORS["bg_content"],
             highlightthickness=0
         )
         self.scrollbar = ttk.Scrollbar(
-            self.records_scroll_frame,
+            inner_scroll,
             orient="vertical",
             command=self.canvas.yview
         )
@@ -1248,7 +1268,7 @@ class MainApplication:
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
         
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.scrollbar.pack(side="right", fill="y")
+        self.scrollbar.pack(side="right", fill="y", padx=(2, 0))
         
         self._bind_mouse_wheel()
     
@@ -1305,18 +1325,21 @@ class MainApplication:
                 empty_state.pack(fill="both", expand=True)
             return
         
-        cards_frame = tk.Frame(self.scrollable_frame, bg=COLORS["bg_content"])
-        cards_frame.pack(fill="both", expand=True)
+        cards_container = tk.Frame(self.scrollable_frame, bg=COLORS["bg_content"])
+        cards_container.pack(fill="x")
         
         for i, record in enumerate(records):
+            card_wrapper = tk.Frame(cards_container, bg=COLORS["bg_content"])
+            card_wrapper.pack(fill="x", pady=(0, 12))
+            
             card = RecordCard(
-                cards_frame,
+                card_wrapper,
                 record,
                 on_view=self._view_record,
                 on_edit=self._edit_record,
                 on_delete=self._delete_record
             )
-            card.pack(fill="x", pady=(0, 12))
+            card.pack(anchor="w")
     
     def _refresh_data(self):
         self._refresh_stats()
