@@ -154,96 +154,104 @@ COLORS = {
 }
 
 
-def create_button(parent, text, command, style="primary", width=10):
-    styles = {
-        "primary": {
-            "bg": COLORS["bg_main"],
-            "fg": "white",
-            "activebackground": COLORS["bg_main_hover"],
-            "activeforeground": "white",
-        },
-        "secondary": {
-            "bg": COLORS["bg_card"],
-            "fg": COLORS["text_primary"],
-            "activebackground": "#f1f5f9",
-            "activeforeground": COLORS["text_primary"],
-        },
-        "danger": {
-            "bg": COLORS["danger"],
-            "fg": "white",
-            "activebackground": COLORS["danger_hover"],
-            "activeforeground": "white",
-        },
-    }
+class CustomButton(tk.Canvas):
+    def __init__(self, parent, text="", command=None, style="primary", **kwargs):
+        super().__init__(parent, highlightthickness=0, **kwargs)
+        self.command = command
+        self.style = style
+        self.text = text
+        
+        style_configs = {
+            "primary": {
+                "bg": COLORS["bg_main"],
+                "hover": COLORS["bg_main_hover"],
+                "fg": "white",
+                "height": 36
+            },
+            "secondary": {
+                "bg": COLORS["bg_card"],
+                "hover": "#f1f5f9",
+                "fg": COLORS["text_primary"],
+                "height": 36
+            },
+            "danger": {
+                "bg": COLORS["danger"],
+                "hover": COLORS["danger_hover"],
+                "fg": "white",
+                "height": 36
+            },
+            "small_primary": {
+                "bg": COLORS["bg_main"],
+                "hover": COLORS["bg_main_hover"],
+                "fg": "white",
+                "height": 28
+            },
+            "small_secondary": {
+                "bg": COLORS["bg_card"],
+                "hover": "#f1f5f9",
+                "fg": COLORS["text_primary"],
+                "height": 28
+            },
+        }
+        
+        self.configs = style_configs.get(style, style_configs["primary"])
+        self.current_bg = self.configs["bg"]
+        self.height = self.configs["height"]
+        
+        self.configure(bg=self.current_bg, height=self.height)
+        
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<Button-1>", self._on_click)
+        self.bind("<Configure>", self._draw)
+        
+        self._draw()
     
-    config = styles.get(style, styles["primary"])
+    def _draw(self, event=None):
+        self.delete("all")
+        width = self.winfo_width()
+        height = self.winfo_height()
+        
+        radius = 8
+        self._rounded_rect(0, 0, width, height, radius, fill=self.current_bg)
+        
+        self.create_text(
+            width / 2, height / 2,
+            text=self.text,
+            fill=self.configs["fg"],
+            font=("Microsoft YaHei UI", 10, "bold"),
+            anchor="center"
+        )
     
-    btn = tk.Button(
-        parent,
-        text=text,
-        command=command,
-        font=("Microsoft YaHei UI", 10, "bold"),
-        bg=config["bg"],
-        fg=config["fg"],
-        activebackground=config["activebackground"],
-        activeforeground=config["activeforeground"],
-        relief="flat",
-        bd=0,
-        padx=16,
-        pady=8,
-        cursor="hand2",
-        width=width
-    )
+    def _rounded_rect(self, x1, y1, x2, y2, radius, **kwargs):
+        points = [
+            x1 + radius, y1,
+            x2 - radius, y1,
+            x2, y1, x2, y1 + radius,
+            x2, y2 - radius, x2, y2,
+            x2 - radius, y2,
+            x1 + radius, y2,
+            x1, y2, x1, y2 - radius,
+            x1, y1 + radius, x1, y1
+        ]
+        return self.create_polygon(points, smooth=True, **kwargs)
     
-    return btn
+    def _on_enter(self, event):
+        self.current_bg = self.configs["hover"]
+        self._draw()
+    
+    def _on_leave(self, event):
+        self.current_bg = self.configs["bg"]
+        self._draw()
+    
+    def _on_click(self, event):
+        if self.command:
+            self.command()
 
 
-def create_small_button(parent, text, command, style="primary"):
-    styles = {
-        "primary": {
-            "bg": COLORS["bg_main"],
-            "fg": "white",
-            "activebackground": COLORS["bg_main_hover"],
-            "activeforeground": "white",
-        },
-        "secondary": {
-            "bg": COLORS["bg_card"],
-            "fg": COLORS["text_primary"],
-            "activebackground": "#f1f5f9",
-            "activeforeground": COLORS["text_primary"],
-        },
-        "danger": {
-            "bg": COLORS["danger"],
-            "fg": "white",
-            "activebackground": COLORS["danger_hover"],
-            "activeforeground": "white",
-        },
-    }
-    
-    config = styles.get(style, styles["primary"])
-    
-    btn = tk.Button(
-        parent,
-        text=text,
-        command=command,
-        font=("Microsoft YaHei UI", 9),
-        bg=config["bg"],
-        fg=config["fg"],
-        activebackground=config["activebackground"],
-        activeforeground=config["activeforeground"],
-        relief="flat",
-        bd=0,
-        padx=12,
-        pady=5,
-        cursor="hand2"
-    )
-    
-    return btn
-
-
-class StatusBadge(tk.Frame):
+class StatusBadge(tk.Canvas):
     def __init__(self, parent, status: str, **kwargs):
-        super().__init__(parent, bg=parent.cget("bg"), **kwargs)
+        super().__init__(parent, highlightthickness=0, **kwargs)
         
         status_colors = {
             "未认领": {"bg": "#fef3c7", "fg": "#92400e"},
@@ -252,27 +260,45 @@ class StatusBadge(tk.Frame):
         }
         
         colors = status_colors.get(status, status_colors["未认领"])
+        self.configure(bg=parent.cget("bg"), height=24)
         
-        label = tk.Label(
-            self,
-            text=status,
+        self.status = status
+        self.colors = colors
+        
+        self.bind("<Configure>", self._draw)
+    
+    def _draw(self, event=None):
+        self.delete("all")
+        
+        text_width = len(self.status) * 14 + 16
+        width = text_width
+        height = 24
+        
+        radius = 12
+        points = [
+            radius, 0,
+            width - radius, 0,
+            width, 0, width, radius,
+            width, height - radius, width, height,
+            width - radius, height,
+            radius, height,
+            0, height, 0, height - radius,
+            0, radius, 0, 0
+        ]
+        self.create_polygon(points, smooth=True, fill=self.colors["bg"])
+        
+        self.create_text(
+            width / 2, height / 2,
+            text=self.status,
+            fill=self.colors["fg"],
             font=("Microsoft YaHei UI", 9, "bold"),
-            bg=colors["bg"],
-            fg=colors["fg"],
-            padx=10,
-            pady=3
+            anchor="center"
         )
-        label.pack()
-        
-        label.bind("<Configure>", lambda e: label.configure(
-            relief="flat",
-            bd=0
-        ))
 
 
-class TypeBadge(tk.Frame):
+class TypeBadge(tk.Canvas):
     def __init__(self, parent, record_type: str, **kwargs):
-        super().__init__(parent, bg=parent.cget("bg"), **kwargs)
+        super().__init__(parent, highlightthickness=0, **kwargs)
         
         type_colors = {
             "失物": {"bg": "#fee2e2", "fg": "#991b1b"},
@@ -280,17 +306,40 @@ class TypeBadge(tk.Frame):
         }
         
         colors = type_colors.get(record_type, type_colors["失物"])
+        self.configure(bg=parent.cget("bg"), height=24)
         
-        label = tk.Label(
-            self,
-            text=record_type,
+        self.record_type = record_type
+        self.colors = colors
+        
+        self.bind("<Configure>", self._draw)
+    
+    def _draw(self, event=None):
+        self.delete("all")
+        
+        text_width = len(self.record_type) * 14 + 16
+        width = text_width
+        height = 24
+        
+        radius = 12
+        points = [
+            radius, 0,
+            width - radius, 0,
+            width, 0, width, radius,
+            width, height - radius, width, height,
+            width - radius, height,
+            radius, height,
+            0, height, 0, height - radius,
+            0, radius, 0, 0
+        ]
+        self.create_polygon(points, smooth=True, fill=self.colors["bg"])
+        
+        self.create_text(
+            width / 2, height / 2,
+            text=self.record_type,
+            fill=self.colors["fg"],
             font=("Microsoft YaHei UI", 9, "bold"),
-            bg=colors["bg"],
-            fg=colors["fg"],
-            padx=10,
-            pady=3
+            anchor="center"
         )
-        label.pack()
 
 
 class StatCard(tk.Frame):
@@ -306,7 +355,8 @@ class StatCard(tk.Frame):
             self.inner_frame,
             text=icon,
             font=("Segoe UI Emoji", 28),
-            bg=COLORS["bg_card"]
+            bg=COLORS["bg_card"],
+            fg=color
         )
         icon_label.pack(anchor="w")
         
@@ -409,23 +459,23 @@ class RecordCard(tk.Frame):
         actions_frame = tk.Frame(self, bg=COLORS["bg_card"])
         actions_frame.pack(fill="x", padx=16, pady=(0, 16))
         
-        view_btn = create_small_button(
+        view_btn = CustomButton(
             actions_frame,
             text="查看详情",
             command=lambda: self._execute_callback(self.on_view),
-            style="secondary"
+            style="small_secondary"
         )
         view_btn.pack(side="left", padx=(0, 8))
         
-        edit_btn = create_small_button(
+        edit_btn = CustomButton(
             actions_frame,
             text="编辑",
             command=lambda: self._execute_callback(self.on_edit),
-            style="primary"
+            style="small_primary"
         )
         edit_btn.pack(side="left", padx=(0, 8))
         
-        delete_btn = create_small_button(
+        delete_btn = CustomButton(
             actions_frame,
             text="删除",
             command=lambda: self._execute_callback(self.on_delete),
@@ -449,7 +499,8 @@ class FormDialog(tk.Toplevel):
         super().__init__(parent)
         self.title(title)
         self.geometry("520x720")
-        self.resizable(False, False)
+        self.resizable(True, True)
+        self.minsize(520, 680)
         self.configure(bg=COLORS["bg_card"])
         self.transient(parent)
         self.grab_set()
@@ -469,16 +520,27 @@ class FormDialog(tk.Toplevel):
         main_container = tk.Frame(self, bg=COLORS["bg_card"])
         main_container.pack(fill="both", expand=True)
         
+        header_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
+        header_frame.pack(fill="x", padx=30, pady=(20, 0))
+        
+        title_label = tk.Label(
+            header_frame,
+            text=self.title(),
+            font=("Microsoft YaHei UI", 16, "bold"),
+            bg=COLORS["bg_card"],
+            fg=COLORS["text_primary"]
+        )
+        title_label.pack(anchor="w")
+        
+        canvas_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
+        canvas_frame.pack(fill="both", expand=True, padx=30, pady=(16, 0))
+        
         canvas = tk.Canvas(
-            main_container,
+            canvas_frame,
             bg=COLORS["bg_card"],
             highlightthickness=0
         )
-        scrollbar = ttk.Scrollbar(
-            main_container,
-            orient="vertical",
-            command=canvas.yview
-        )
+        scrollbar = ttk.Scrollbar(canvas_frame, orient="vertical", command=canvas.yview)
         scrollable_frame = tk.Frame(canvas, bg=COLORS["bg_card"])
         
         scrollable_frame.bind(
@@ -486,23 +548,15 @@ class FormDialog(tk.Toplevel):
             lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
         )
         
-        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw", width=500)
+        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
         canvas.configure(yscrollcommand=scrollbar.set)
         
-        canvas.pack(side="left", fill="both", expand=True, padx=(10, 0))
+        canvas.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
         
-        container = tk.Frame(scrollable_frame, bg=COLORS["bg_card"])
-        container.pack(fill="both", expand=True, padx=30, pady=30)
-        
-        title_label = tk.Label(
-            container,
-            text=self.title(),
-            font=("Microsoft YaHei UI", 16, "bold"),
-            bg=COLORS["bg_card"],
-            fg=COLORS["text_primary"]
-        )
-        title_label.pack(anchor="w", pady=(0, 20))
+        def _on_mousewheel(event):
+            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)
         
         self.entries = {}
         
@@ -519,8 +573,8 @@ class FormDialog(tk.Toplevel):
         ]
         
         for field_name, label_text, widget_type, options in fields:
-            field_frame = tk.Frame(container, bg=COLORS["bg_card"])
-            field_frame.pack(fill="x", pady=(0, 16))
+            field_frame = tk.Frame(scrollable_frame, bg=COLORS["bg_card"])
+            field_frame.pack(fill="x", pady=(0, 14))
             
             label = tk.Label(
                 field_frame,
@@ -554,10 +608,9 @@ class FormDialog(tk.Toplevel):
                     field_frame,
                     values=options,
                     font=("Microsoft YaHei UI", 11),
-                    state="readonly",
-                    height=10
+                    state="readonly"
                 )
-                entry.pack(fill="x", ipady=5)
+                entry.pack(fill="x", ipady=8)
                 self.entries[field_name] = entry
                 
                 if field_name == "status":
@@ -576,30 +629,31 @@ class FormDialog(tk.Toplevel):
                     highlightbackground=COLORS["border"],
                     highlightcolor=COLORS["bg_main"],
                     insertbackground=COLORS["text_primary"],
-                    height=5,
+                    height=4,
                     wrap="word"
                 )
                 entry.pack(fill="x")
                 self.entries[field_name] = entry
         
-        buttons_frame = tk.Frame(container, bg=COLORS["bg_card"])
-        buttons_frame.pack(fill="x", pady=(20, 0))
+        buttons_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
+        buttons_frame.pack(fill="x", padx=30, pady=(16, 20))
         
-        cancel_btn = create_button(
+        separator = tk.Frame(buttons_frame, bg=COLORS["border"], height=1)
+        separator.pack(fill="x", pady=(0, 16))
+        
+        cancel_btn = CustomButton(
             buttons_frame,
             text="取消",
             command=self.destroy,
-            style="secondary",
-            width=12
+            style="secondary"
         )
         cancel_btn.pack(side="right", padx=(12, 0))
         
-        save_btn = create_button(
+        save_btn = CustomButton(
             buttons_frame,
             text="保存记录",
             command=self._on_save_click,
-            style="primary",
-            width=12
+            style="primary"
         )
         save_btn.pack(side="right")
     
@@ -628,26 +682,8 @@ class FormDialog(tk.Toplevel):
         status = self.entries["status"].get()
         notes = self.entries["notes"].get("1.0", "end-1c").strip()
         
-        if not record_type:
-            messagebox.showwarning("提示", "请选择记录类型")
-            return
-        if not item_name:
-            messagebox.showwarning("提示", "请输入物品名称")
-            return
-        if not item_type:
-            messagebox.showwarning("提示", "请选择物品类型")
-            return
-        if not location:
-            messagebox.showwarning("提示", "请输入丢失/拾取地点")
-            return
-        if not date:
-            messagebox.showwarning("提示", "请输入日期")
-            return
-        if not contact_person:
-            messagebox.showwarning("提示", "请输入联系人")
-            return
-        if not contact_phone:
-            messagebox.showwarning("提示", "请输入联系电话")
+        if not all([record_type, item_name, item_type, location, date, contact_person, contact_phone]):
+            messagebox.showwarning("提示", "请填写所有必填项（带 * 号）")
             return
         
         record_data = {
@@ -788,12 +824,11 @@ class DetailDialog(tk.Toplevel):
             )
             notes_text.pack(anchor="w")
         
-        close_btn = create_button(
+        close_btn = CustomButton(
             container,
             text="关闭",
             command=self.destroy,
-            style="primary",
-            width=15
+            style="primary"
         )
         close_btn.pack(fill="x", pady=(24, 0))
 
@@ -840,21 +875,19 @@ class DeleteConfirmDialog(tk.Toplevel):
         buttons_frame = tk.Frame(container, bg=COLORS["bg_card"])
         buttons_frame.pack(fill="x")
         
-        cancel_btn = create_button(
+        cancel_btn = CustomButton(
             buttons_frame,
             text="取消",
             command=self.destroy,
-            style="secondary",
-            width=10
+            style="secondary"
         )
         cancel_btn.pack(side="right", padx=(12, 0))
         
-        delete_btn = create_button(
+        delete_btn = CustomButton(
             buttons_frame,
             text="删除",
             command=self._on_delete,
-            style="danger",
-            width=10
+            style="danger"
         )
         delete_btn.pack(side="right")
     
@@ -1048,12 +1081,11 @@ class MainApplication:
         )
         main_title.pack(anchor="w", pady=(4, 0))
         
-        add_btn = create_button(
+        add_btn = CustomButton(
             header_frame,
             text="+ 新增记录",
             command=self._add_record,
-            style="primary",
-            width=12
+            style="primary"
         )
         add_btn.pack(side="right")
     
@@ -1074,89 +1106,90 @@ class MainApplication:
             ("今日新增", stats["today_new"], "📅", COLORS["bg_found"]),
         ]
         
-        for i, (title, value, icon, color) in enumerate(stat_configs):
+        for title, value, icon, color in stat_configs:
             stat_card = StatCard(self.stats_frame, title, value, icon, color)
-            if i < len(stat_configs) - 1:
-                stat_card.pack(side="left", fill="x", expand=True, padx=(0, 16))
-            else:
-                stat_card.pack(side="left", fill="x", expand=True)
+            stat_card.pack(side="left", fill="x", expand=True, padx=(0, 16))
+        
+        if len(stat_configs) > 0:
+            stat_card.pack_configure(padx=0)
     
     def _create_filters_section(self):
-        filters_frame = tk.Frame(self.content_area, bg=COLORS["bg_content"])
+        filters_frame = tk.Frame(self.content_area, bg=COLORS["bg_card"])
         filters_frame.pack(fill="x", pady=(0, 24))
+        filters_frame.configure(highlightbackground=COLORS["border"], highlightthickness=1)
         
-        search_container = tk.Frame(filters_frame, bg=COLORS["bg_content"])
-        search_container.pack(fill="x", pady=(0, 12))
+        inner_frame = tk.Frame(filters_frame, bg=COLORS["bg_card"])
+        inner_frame.pack(fill="x", padx=16, pady=12)
+        
+        search_container = tk.Frame(inner_frame, bg=COLORS["bg_card"])
+        search_container.pack(fill="x")
         
         search_label = tk.Label(
             search_container,
             text="🔍",
-            font=("Segoe UI Emoji", 16),
-            bg=COLORS["bg_content"]
+            font=("Segoe UI Emoji", 14),
+            bg=COLORS["bg_card"]
         )
         search_label.pack(side="left")
         
         self.search_entry = tk.Entry(
             search_container,
-            font=("Microsoft YaHei UI", 11),
-            bg=COLORS["bg_card"],
+            font=("Microsoft YaHei UI", 10),
+            bg=COLORS["bg_content"],
             fg=COLORS["text_primary"],
             relief="flat",
             highlightthickness=1,
             highlightbackground=COLORS["border"],
             highlightcolor=COLORS["bg_main"],
             insertbackground=COLORS["text_primary"],
-            width=45
+            width=35
         )
-        self.search_entry.pack(side="left", padx=(12, 20), ipady=10)
+        self.search_entry.pack(side="left", padx=(8, 16), ipady=6)
         self.search_entry.insert(0, "搜索物品名称、地点、联系人...")
         self.search_entry.bind("<FocusIn>", self._on_search_focus_in)
         self.search_entry.bind("<FocusOut>", self._on_search_focus_out)
         self.search_entry.bind("<KeyRelease>", self._on_search_change)
         
-        refresh_btn = create_small_button(
-            search_container,
-            text="🔄 刷新",
-            command=self._refresh_data,
-            style="secondary"
-        )
-        refresh_btn.pack(side="right")
-        
-        filter_container = tk.Frame(filters_frame, bg=COLORS["bg_content"])
-        filter_container.pack(fill="x")
-        
         filter_items = [
-            ("记录类型:", ["全部", "失物", "拾物"], "type_filter"),
-            ("物品类型:", ["全部"] + ITEM_TYPES, "item_filter"),
-            ("状态:", ["全部", "未认领", "已联系", "已归还"], "status_filter"),
+            ("记录类型", ["全部", "失物", "拾物"], "type_filter"),
+            ("物品类型", ["全部"] + ITEM_TYPES, "item_filter"),
+            ("状态", ["全部", "未认领", "已联系", "已归还"], "status_filter"),
         ]
         
         self.filter_vars = {}
         
         for label_text, options, var_name in filter_items:
-            item_frame = tk.Frame(filter_container, bg=COLORS["bg_content"])
-            item_frame.pack(side="left", padx=(0, 24))
+            item_frame = tk.Frame(search_container, bg=COLORS["bg_card"])
+            item_frame.pack(side="left", padx=(0, 12))
             
             label = tk.Label(
                 item_frame,
                 text=label_text,
-                font=("Microsoft YaHei UI", 10),
-                bg=COLORS["bg_content"],
-                fg=COLORS["text_secondary"]
+                font=("Microsoft YaHei UI", 9),
+                bg=COLORS["bg_card"],
+                fg=COLORS["text_muted"]
             )
-            label.pack(side="left", padx=(0, 8))
+            label.pack(side="left", padx=(0, 6))
             
             self.filter_vars[var_name] = tk.StringVar(value=options[0])
             combobox = ttk.Combobox(
                 item_frame,
                 textvariable=self.filter_vars[var_name],
                 values=options,
-                font=("Microsoft YaHei UI", 10),
+                font=("Microsoft YaHei UI", 9),
                 state="readonly",
-                width=14
+                width=10
             )
             combobox.pack(side="left")
             combobox.bind("<<ComboboxSelected>>", self._on_filter_change)
+        
+        self.refresh_btn = CustomButton(
+            search_container,
+            text="🔄 刷新",
+            command=self._refresh_data,
+            style="small_secondary"
+        )
+        self.refresh_btn.pack(side="right")
     
     def _on_search_focus_in(self, event):
         if self.search_entry.get() == "搜索物品名称、地点、联系人...":
@@ -1249,14 +1282,14 @@ class MainApplication:
             status=status
         )
         
-        all_records = self.data_store.get_all_records()
-        has_filters = bool(keyword or record_type or item_type or status)
-        
         count_text = f"共 {len(records)} 条记录"
         self.records_count_label.configure(text=count_text)
         
         if not records:
-            if has_filters:
+            has_data = len(self.data_store.get_all_records()) > 0
+            has_filter = keyword or record_type or item_type or status
+            
+            if has_data and has_filter:
                 empty_state = EmptyState(
                     self.scrollable_frame,
                     "没有找到匹配的记录",
@@ -1267,7 +1300,7 @@ class MainApplication:
                 empty_state = EmptyState(
                     self.scrollable_frame,
                     "暂无记录",
-                    "请点击右上角「新增记录」"
+                    "请点击右上角「新增记录」开始添加"
                 )
                 empty_state.pack(fill="both", expand=True)
             return
@@ -1350,7 +1383,7 @@ def main():
     style.theme_use('clam')
     
     style.configure('TCombobox',
-                    fieldbackground=COLORS["bg_card"],
+                    fieldbackground=COLORS["bg_content"],
                     background=COLORS["bg_card"],
                     foreground=COLORS["text_primary"],
                     bordercolor=COLORS["border"],
@@ -1358,7 +1391,7 @@ def main():
                     darkcolor=COLORS["border"])
     
     style.map('TCombobox',
-              fieldbackground=[('readonly', COLORS["bg_card"])],
+              fieldbackground=[('readonly', COLORS["bg_content"])],
               background=[('readonly', COLORS["bg_card"])],
               foreground=[('readonly', COLORS["text_primary"])])
     
