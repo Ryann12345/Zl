@@ -1,0 +1,15 @@
+[
+  {
+    "id": "R20260424153055",
+    "record_type": "失物",
+    "item_name": "1",
+    "item_type": "书籍",
+    "location": "12",
+    "date": "2026-04-24",
+    "contact_person": "123",
+    "contact_phone": "1234",
+    "status": "未认领",
+    "notes": "",
+    "created_at": "2026-04-24 15:30:55"
+  }
+]

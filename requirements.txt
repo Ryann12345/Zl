@@ -1,0 +1,8 @@
+# 校园失物招领管理工具 - 依赖
+# 运行方式：pip install -r requirements.txt
+
+# 本项目使用 Python 标准库 tkinter，无需额外安装 GUI 框架
+# 确保你的 Python 安装包含 tkinter（Python 标准安装通常默认包含）
+
+# 如需打包成 exe 可执行文件，可安装以下工具：
+pyinstaller>=5.0
