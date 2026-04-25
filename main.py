@@ -410,7 +410,6 @@ class RecordCard(tk.Frame):
             highlightbackground=COLORS["border"], 
             highlightthickness=1
         )
-        self.pack_propagate(False)
         
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
@@ -1410,13 +1409,22 @@ class MainApplication:
             lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         )
         
-        self.canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
+        self.canvas_window = self.canvas.create_window((0, 0), window=self.scrollable_frame, anchor="nw")
+        
+        self.canvas.bind(
+            "<Configure>",
+            lambda e: self._on_canvas_configure(e)
+        )
+        
         self.canvas.configure(yscrollcommand=self.scrollbar.set)
         
         self.canvas.pack(side="left", fill="both", expand=True)
         self.scrollbar.pack(side="right", fill="y", padx=(2, 0))
         
         self._bind_mouse_wheel()
+    
+    def _on_canvas_configure(self, event):
+        self.canvas.itemconfig(self.canvas_window, width=event.width)
     
     def _bind_mouse_wheel(self):
         def _on_mousewheel(event):
