@@ -395,15 +395,16 @@ class StatCard(tk.Frame):
 
 
 class RecordCard(tk.Frame):
-    def __init__(self, parent, record: Record, on_view=None, on_edit=None, on_delete=None, **kwargs):
+    def __init__(self, parent, record: Record, on_view=None, on_edit=None, on_delete=None, on_return=None, **kwargs):
         super().__init__(parent, bg=COLORS["bg_card"], **kwargs)
         
         self.record = record
         self.on_view = on_view
         self.on_edit = on_edit
         self.on_delete = on_delete
+        self.on_return = on_return
         
-        self.CARD_WIDTH = 520
+        self.CARD_WIDTH = 550
         self.configure(
             width=self.CARD_WIDTH,
             highlightbackground=COLORS["border"], 
@@ -415,7 +416,7 @@ class RecordCard(tk.Frame):
         self.bind("<Leave>", self._on_leave)
         
         header_frame = tk.Frame(self, bg=COLORS["bg_card"])
-        header_frame.pack(fill="x", padx=16, pady=(16, 10))
+        header_frame.pack(fill="x", padx=16, pady=(14, 8))
         
         type_icon = "🔍" if record.record_type == "失物" else "📦"
         icon_label = tk.Label(
@@ -482,9 +483,9 @@ class RecordCard(tk.Frame):
         separator.pack(fill="x", padx=16)
         
         actions_frame = tk.Frame(self, bg=COLORS["bg_card"])
-        actions_frame.pack(fill="x", padx=16, pady=(10, 14))
+        actions_frame.pack(fill="x", padx=16, pady=(12, 14))
         
-        btn_width = 75
+        btn_width = 70
         
         delete_btn = CustomButton(
             actions_frame,
@@ -502,7 +503,17 @@ class RecordCard(tk.Frame):
             style="small_primary",
             width=btn_width
         )
-        edit_btn.pack(side="right", padx=(0, 8))
+        edit_btn.pack(side="right", padx=(0, 6))
+        
+        if record.status != "已归还":
+            return_btn = CustomButton(
+                actions_frame,
+                text="标记归还",
+                command=lambda: self._execute_callback(self.on_return),
+                style="small_secondary",
+                width=btn_width
+            )
+            return_btn.pack(side="right", padx=(0, 6))
         
         view_btn = CustomButton(
             actions_frame,
@@ -511,7 +522,7 @@ class RecordCard(tk.Frame):
             style="small_secondary",
             width=btn_width
         )
-        view_btn.pack(side="right", padx=(0, 8))
+        view_btn.pack(side="right", padx=(0, 6))
     
     def _on_enter(self, event):
         self.configure(highlightbackground=COLORS["bg_main"])
@@ -546,23 +557,47 @@ class FormDialog(tk.Toplevel):
             self._load_record()
     
     def _create_widgets(self):
-        main_container = tk.Frame(self, bg=COLORS["bg_card"])
-        main_container.pack(fill="both", expand=True, padx=24, pady=20)
+        top_frame = tk.Frame(self, bg=COLORS["bg_card"])
+        top_frame.pack(fill="x", padx=24, pady=16)
         
         title_label = tk.Label(
-            main_container,
+            top_frame,
             text=self.title(),
             font=("Microsoft YaHei UI", 14, "bold"),
             bg=COLORS["bg_card"],
             fg=COLORS["text_primary"]
         )
-        title_label.pack(anchor="w", pady=(0, 12))
+        title_label.pack(anchor="w")
         
-        separator = tk.Frame(main_container, bg=COLORS["border"], height=1)
-        separator.pack(fill="x", pady=(0, 12))
+        separator_top = tk.Frame(self, bg=COLORS["border"], height=1)
+        separator_top.pack(fill="x", padx=24)
         
-        form_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
-        form_frame.pack(fill="both", expand=True)
+        scroll_container = tk.Frame(self, bg=COLORS["bg_card"])
+        scroll_container.pack(fill="both", expand=True)
+        
+        canvas = tk.Canvas(
+            scroll_container,
+            bg=COLORS["bg_card"],
+            highlightthickness=0
+        )
+        scrollbar = ttk.Scrollbar(scroll_container, orient="vertical", command=canvas.yview)
+        scrollable_frame = tk.Frame(canvas, bg=COLORS["bg_card"])
+        
+        scrollable_frame.bind(
+            "<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
+        
+        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        
+        canvas.pack(side="left", fill="both", expand=True, padx=(24, 0), pady=12)
+        scrollbar.pack(side="right", fill="y", pady=12)
+        
+        self._bind_scroll_events(canvas)
+        
+        form_frame = tk.Frame(scrollable_frame, bg=COLORS["bg_card"])
+        form_frame.pack(fill="both", expand=True, padx=(0, 8))
         
         self.entries = {}
         
@@ -580,7 +615,7 @@ class FormDialog(tk.Toplevel):
         
         for field_name, label_text, widget_type, options in fields:
             field_frame = tk.Frame(form_frame, bg=COLORS["bg_card"])
-            field_frame.pack(fill="x", pady=(0, 8))
+            field_frame.pack(fill="x", pady=(0, 10))
             
             label = tk.Label(
                 field_frame,
@@ -589,7 +624,7 @@ class FormDialog(tk.Toplevel):
                 bg=COLORS["bg_card"],
                 fg=COLORS["text_primary"]
             )
-            label.pack(anchor="w", pady=(0, 3))
+            label.pack(anchor="w", pady=(0, 4))
             
             if widget_type == "entry":
                 entry = tk.Entry(
@@ -635,17 +670,17 @@ class FormDialog(tk.Toplevel):
                     highlightbackground=COLORS["border"],
                     highlightcolor=COLORS["bg_main"],
                     insertbackground=COLORS["text_primary"],
-                    height=3,
+                    height=4,
                     wrap="word"
                 )
                 entry.pack(fill="x")
                 self.entries[field_name] = entry
         
-        buttons_separator = tk.Frame(main_container, bg=COLORS["border"], height=1)
-        buttons_separator.pack(fill="x", pady=(12, 12))
+        separator_bottom = tk.Frame(self, bg=COLORS["border"], height=1)
+        separator_bottom.pack(fill="x", padx=24)
         
-        buttons_frame = tk.Frame(main_container, bg=COLORS["bg_card"])
-        buttons_frame.pack(fill="x")
+        buttons_frame = tk.Frame(self, bg=COLORS["bg_card"])
+        buttons_frame.pack(fill="x", padx=24, pady=16)
         
         btn_width = 90
         
@@ -666,6 +701,12 @@ class FormDialog(tk.Toplevel):
             width=btn_width
         )
         save_btn.pack(side="right", padx=(0, 12))
+    
+    def _bind_scroll_events(self, canvas):
+        def _on_mousewheel(event):
+            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+        
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)
     
     def _load_record(self):
         if self.record:
@@ -719,9 +760,9 @@ class DetailDialog(tk.Toplevel):
     def __init__(self, parent, record: Record):
         super().__init__(parent)
         self.title("记录详情")
-        self.geometry("450x550")
+        self.geometry("480x600")
         self.resizable(False, False)
-        self.configure(bg=COLORS["bg_card"])
+        self.configure(bg=COLORS["bg_content"])
         self.transient(parent)
         self.grab_set()
         
@@ -730,34 +771,34 @@ class DetailDialog(tk.Toplevel):
         self._create_widgets(record)
     
     def _create_widgets(self, record: Record):
-        container = tk.Frame(self, bg=COLORS["bg_card"])
-        container.pack(fill="both", expand=True, padx=30, pady=30)
+        top_frame = tk.Frame(self, bg=COLORS["bg_main"])
+        top_frame.pack(fill="x")
         
-        header_frame = tk.Frame(container, bg=COLORS["bg_card"])
-        header_frame.pack(fill="x", pady=(0, 20))
+        header_frame = tk.Frame(top_frame, bg=COLORS["bg_main"])
+        header_frame.pack(fill="x", padx=24, pady=20)
         
         type_icon = "🔍" if record.record_type == "失物" else "📦"
         icon_label = tk.Label(
             header_frame,
             text=type_icon,
             font=("Segoe UI Emoji", 32),
-            bg=COLORS["bg_card"]
+            bg=COLORS["bg_main"]
         )
         icon_label.pack(side="left")
         
-        title_info = tk.Frame(header_frame, bg=COLORS["bg_card"])
+        title_info = tk.Frame(header_frame, bg=COLORS["bg_main"])
         title_info.pack(side="left", padx=(16, 0), fill="x", expand=True)
         
         title_label = tk.Label(
             title_info,
             text=record.item_name,
             font=("Microsoft YaHei UI", 18, "bold"),
-            bg=COLORS["bg_card"],
-            fg=COLORS["text_primary"]
+            bg=COLORS["bg_main"],
+            fg="white"
         )
         title_label.pack(anchor="w")
         
-        badges_frame = tk.Frame(title_info, bg=COLORS["bg_card"])
+        badges_frame = tk.Frame(title_info, bg=COLORS["bg_main"])
         badges_frame.pack(anchor="w", pady=(8, 0))
         
         type_badge = TypeBadge(badges_frame, record.record_type)
@@ -766,81 +807,138 @@ class DetailDialog(tk.Toplevel):
         status_badge = StatusBadge(badges_frame, record.status)
         status_badge.pack(side="left")
         
-        separator = tk.Frame(container, bg=COLORS["border"], height=1)
-        separator.pack(fill="x", pady=20)
+        scroll_container = tk.Frame(self, bg=COLORS["bg_content"])
+        scroll_container.pack(fill="both", expand=True)
+        
+        canvas = tk.Canvas(
+            scroll_container,
+            bg=COLORS["bg_content"],
+            highlightthickness=0
+        )
+        scrollbar = ttk.Scrollbar(scroll_container, orient="vertical", command=canvas.yview)
+        scrollable_frame = tk.Frame(canvas, bg=COLORS["bg_content"])
+        
+        scrollable_frame.bind(
+            "<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
+        
+        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        
+        canvas.pack(side="left", fill="both", expand=True, padx=(20, 0), pady=16)
+        scrollbar.pack(side="right", fill="y", pady=16)
+        
+        content_frame = tk.Frame(scrollable_frame, bg=COLORS["bg_content"])
+        content_frame.pack(fill="both", expand=True, padx=(0, 12))
         
         details = [
             ("📦", "物品类型", record.item_type),
-            ("📍", "地点", record.location),
+            ("📍", "丢失/拾取地点", record.location),
             ("📅", "日期", record.date),
             ("👤", "联系人", record.contact_person),
             ("📞", "联系电话", record.contact_phone),
+            ("📋", "状态", record.status),
         ]
         
         for icon, label, value in details:
-            item_frame = tk.Frame(container, bg=COLORS["bg_card"])
-            item_frame.pack(fill="x", pady=8)
+            item_card = tk.Frame(content_frame, bg=COLORS["bg_card"])
+            item_card.pack(fill="x", pady=(0, 10))
+            item_card.configure(
+                highlightbackground=COLORS["border"],
+                highlightthickness=1
+            )
+            
+            item_inner = tk.Frame(item_card, bg=COLORS["bg_card"])
+            item_inner.pack(fill="x", padx=16, pady=14)
             
             icon_label = tk.Label(
-                item_frame,
+                item_inner,
                 text=icon,
-                font=("Segoe UI Emoji", 14),
+                font=("Segoe UI Emoji", 16),
                 bg=COLORS["bg_card"]
             )
             icon_label.pack(side="left")
             
-            text_frame = tk.Frame(item_frame, bg=COLORS["bg_card"])
-            text_frame.pack(side="left", padx=(12, 0), fill="x", expand=True)
+            text_frame = tk.Frame(item_inner, bg=COLORS["bg_card"])
+            text_frame.pack(side="left", padx=(14, 0), fill="x", expand=True)
             
             label_widget = tk.Label(
                 text_frame,
                 text=label,
-                font=("Microsoft YaHei UI", 10),
+                font=("Microsoft YaHei UI", 9),
                 bg=COLORS["bg_card"],
-                fg=COLORS["text_secondary"]
+                fg=COLORS["text_muted"]
             )
             label_widget.pack(anchor="w")
             
             value_widget = tk.Label(
                 text_frame,
                 text=value,
-                font=("Microsoft YaHei UI", 11, "bold"),
+                font=("Microsoft YaHei UI", 12, "bold"),
                 bg=COLORS["bg_card"],
                 fg=COLORS["text_primary"]
             )
-            value_widget.pack(anchor="w")
+            value_widget.pack(anchor="w", pady=(2, 0))
         
         if record.notes:
-            separator2 = tk.Frame(container, bg=COLORS["border"], height=1)
-            separator2.pack(fill="x", pady=16)
+            notes_card = tk.Frame(content_frame, bg=COLORS["bg_card"])
+            notes_card.pack(fill="x", pady=(0, 10))
+            notes_card.configure(
+                highlightbackground=COLORS["border"],
+                highlightthickness=1
+            )
+            
+            notes_inner = tk.Frame(notes_card, bg=COLORS["bg_card"])
+            notes_inner.pack(fill="x", padx=16, pady=14)
+            
+            notes_header = tk.Frame(notes_inner, bg=COLORS["bg_card"])
+            notes_header.pack(fill="x", pady=(0, 8))
+            
+            notes_icon = tk.Label(
+                notes_header,
+                text="📝",
+                font=("Segoe UI Emoji", 16),
+                bg=COLORS["bg_card"]
+            )
+            notes_icon.pack(side="left")
             
             notes_label = tk.Label(
-                container,
-                text="📝 备注",
-                font=("Microsoft YaHei UI", 11, "bold"),
-                bg=COLORS["bg_card"],
-                fg=COLORS["text_primary"]
-            )
-            notes_label.pack(anchor="w", pady=(0, 8))
-            
-            notes_text = tk.Label(
-                container,
-                text=record.notes,
+                notes_header,
+                text="备注",
                 font=("Microsoft YaHei UI", 10),
                 bg=COLORS["bg_card"],
-                fg=COLORS["text_secondary"],
-                justify="left",
-                wraplength=380
+                fg=COLORS["text_muted"]
             )
-            notes_text.pack(anchor="w")
+            notes_label.pack(side="left", padx=(6, 0))
+            
+            notes_text = tk.Label(
+                notes_inner,
+                text=record.notes,
+                font=("Microsoft YaHei UI", 11),
+                bg=COLORS["bg_card"],
+                fg=COLORS["text_primary"],
+                justify="left",
+                wraplength=380,
+                anchor="w"
+            )
+            notes_text.pack(fill="x", anchor="w")
+        
+        bottom_frame = tk.Frame(self, bg=COLORS["bg_card"])
+        bottom_frame.pack(fill="x")
+        bottom_frame.configure(
+            highlightbackground=COLORS["border"],
+            highlightthickness=1
+        )
         
         close_btn = CustomButton(
-            container,
+            bottom_frame,
             text="关闭",
             command=self.destroy,
-            style="primary"
+            style="primary",
+            width=100
         )
-        close_btn.pack(fill="x", pady=(24, 0))
+        close_btn.pack(side="right", padx=20, pady=16)
 
 
 class DeleteConfirmDialog(tk.Toplevel):
@@ -949,6 +1047,54 @@ def center_window(window):
     x = (window.winfo_screenwidth() // 2) - (width // 2)
     y = (window.winfo_screenheight() // 2) - (height // 2)
     window.geometry('{}x{}+{}+{}'.format(width, height, x, y))
+
+
+class ToastDialog(tk.Toplevel):
+    def __init__(self, parent, message: str, message_type: str = "success"):
+        super().__init__(parent)
+        
+        self.overrideredirect(True)
+        self.attributes("-topmost", True)
+        
+        self.configure(bg="#333333")
+        
+        container = tk.Frame(self, bg="#333333")
+        container.pack(fill="both", expand=True, padx=20, pady=12)
+        
+        icon_text = "✓" if message_type == "success" else "ℹ"
+        icon_label = tk.Label(
+            container,
+            text=icon_text,
+            font=("Segoe UI Emoji", 14),
+            bg="#333333",
+            fg="#4ade80" if message_type == "success" else "#60a5fa"
+        )
+        icon_label.pack(side="left")
+        
+        message_label = tk.Label(
+            container,
+            text=message,
+            font=("Microsoft YaHei UI", 11),
+            bg="#333333",
+            fg="white"
+        )
+        message_label.pack(side="left", padx=(8, 0))
+        
+        self.update_idletasks()
+        width = self.winfo_width()
+        height = self.winfo_height()
+        
+        parent.update_idletasks()
+        parent_width = parent.winfo_width()
+        parent_x = parent.winfo_x()
+        parent_y = parent.winfo_y()
+        
+        x = parent_x + (parent_width - width) // 2
+        y = parent_y + 80
+        
+        self.geometry('{}x{}+{}+{}'.format(width, height, x, y))
+        
+        self.after(1500, self.destroy)
 
 
 class MainApplication:
@@ -1337,7 +1483,8 @@ class MainApplication:
                 record,
                 on_view=self._view_record,
                 on_edit=self._edit_record,
-                on_delete=self._delete_record
+                on_delete=self._delete_record,
+                on_return=self._return_record
             )
             card.pack(anchor="w")
     
@@ -1367,6 +1514,7 @@ class MainApplication:
             )
             self.data_store.add_record(record)
             self._refresh_data()
+            ToastDialog(self.root, "保存成功", "success")
         
         dialog = FormDialog(
             self.root,
@@ -1382,6 +1530,7 @@ class MainApplication:
         def on_save(record_data):
             self.data_store.update_record(record.id, **record_data)
             self._refresh_data()
+            ToastDialog(self.root, "保存成功", "success")
         
         dialog = FormDialog(
             self.root,
@@ -1395,8 +1544,14 @@ class MainApplication:
         def on_confirm():
             self.data_store.delete_record(record.id)
             self._refresh_data()
+            ToastDialog(self.root, "删除成功", "success")
         
         DeleteConfirmDialog(self.root, record, on_confirm=on_confirm)
+    
+    def _return_record(self, record: Record):
+        self.data_store.update_record(record.id, status="已归还")
+        self._refresh_data()
+        ToastDialog(self.root, "已标记为已归还", "success")
 
 
 def main():

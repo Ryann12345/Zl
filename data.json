@@ -1,5 +1,18 @@
 [
   {
+    "id": "R20260425110156",
+    "record_type": "失物",
+    "item_name": "1",
+    "item_type": "电子产品",
+    "location": "2",
+    "date": "2026-04-25",
+    "contact_person": "3",
+    "contact_phone": "4",
+    "status": "已联系",
+    "notes": "",
+    "created_at": "2026-04-25 11:01:56"
+  },
+  {
     "id": "R20260424153055",
     "record_type": "失物",
     "item_name": "1",
