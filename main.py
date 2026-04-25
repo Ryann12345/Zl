@@ -1425,6 +1425,7 @@ class MainApplication:
     
     def _on_canvas_configure(self, event):
         self.canvas.itemconfig(self.canvas_window, width=event.width)
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
     
     def _bind_mouse_wheel(self):
         def _on_mousewheel(event):
@@ -1432,10 +1433,11 @@ class MainApplication:
         
         self.canvas.bind_all("<MouseWheel>", _on_mousewheel)
     
+    def _force_update_scrollregion(self):
+        self.root.update_idletasks()
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+    
     def _refresh_records(self):
-        for widget in self.scrollable_frame.winfo_children():
-            widget.destroy()
-        
         keyword = self.search_entry.get().strip()
         if keyword == "搜索物品名称、地点、联系人...":
             keyword = ""
@@ -1459,6 +1461,9 @@ class MainApplication:
         count_text = f"共 {len(records)} 条记录"
         self.records_count_label.configure(text=count_text)
         
+        for widget in self.scrollable_frame.winfo_children():
+            widget.destroy()
+        
         if not records:
             has_data = len(self.data_store.get_all_records()) > 0
             has_filter = keyword or record_type or item_type or status
@@ -1477,6 +1482,8 @@ class MainApplication:
                     "请点击右上角「新增记录」开始添加"
                 )
                 empty_state.pack(fill="both", expand=True)
+            
+            self._force_update_scrollregion()
             return
         
         cards_container = tk.Frame(self.scrollable_frame, bg=COLORS["bg_content"])
@@ -1495,6 +1502,8 @@ class MainApplication:
                 on_return=self._return_record
             )
             card.pack(anchor="w")
+        
+        self._force_update_scrollregion()
     
     def _refresh_data(self):
         self._refresh_stats()
